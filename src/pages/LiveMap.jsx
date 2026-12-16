@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../auth/auth';
+import { matchHospitals } from '../services/hospitalMatching';
 import RouteMap from '../components/map/RouteMap';
 import HospitalDetails from '../components/map/HospitalDetails';
 import StatusBadge from '../components/common/StatusBadge';
@@ -20,7 +22,10 @@ export default function LiveMap() {
   const [clickedId, setClickedId] = useState(null);
   const [showZones, setShowZones] = useState(true);
 
-  const active = emergencies.filter((e) => ACTIVE_STATUSES.includes(e.status));
+  const { user } = useAuth();
+  const isCrew = user.role === 'crew';
+  // A patient sees only their own booking
+  const active = emergencies.filter((e) => ACTIVE_STATUSES.includes(e.status) && (isCrew || e.bookedBy === user.username));
   const emergency = active.find((e) => e.id === pickedId) ?? active.find((e) => e.hospitalId) ?? active[0] ?? null;
   const ambulance = ambulances.find((a) => a.id === emergency?.ambulanceId);
   const dest = hospitals.find((h) => h.id === emergency?.hospitalId);
@@ -59,7 +64,7 @@ export default function LiveMap() {
             </label>
           </div>
           <RouteMap
-            hospitals={hospitals} ambulances={ambulances} emergencies={active} now={now}
+            hospitals={hospitals} ambulances={isCrew ? ambulances : ambulances.filter((a) => a.id === ambulance?.id)} emergencies={active} now={now}
             focusAmbulanceId={ambulance?.id} destinationId={dest?.id} selectedHospitalId={clickedId}
             onHospitalClick={setClickedId}
             routes={routes} selectedIdx={selectedIdx} onSelectRoute={selectRoute}
@@ -74,23 +79,32 @@ export default function LiveMap() {
           <div className="card">
             <div className="card-header"><h2>Mission</h2></div>
             {!emergency ? (
-              <EmptyState title="No active emergency" message="Register one on the Ambulance dashboard." />
+              <EmptyState title="No active emergency" message={isCrew ? 'Register one on the Ambulance dashboard.' : 'Use Book ambulance to request one.'} />
             ) : (
               <>
                 <select className="input" value={emergency.id} onChange={(e) => { setPickedId(e.target.value); setClickedId(null); }}>
                   {active.map((e) => <option key={e.id} value={e.id}>{e.id} · {CATEGORY_LABELS[e.category]} · {e.ambulanceId}</option>)}
                 </select>
                 <div className="muted" style={{ marginTop: 8 }}>
-                  {SEVERITY_LABELS[emergency.severity]} · pickup {emergency.locationLabel} · destination {dest ? dest.name : 'not yet selected'}
+                  Reference <strong>{emergency.id}</strong> · {SEVERITY_LABELS[emergency.severity]} · pickup {emergency.locationLabel} · destination {dest ? dest.name : 'not yet selected'}
                 </div>
-                {!dest && (
+                {!dest && isCrew && (
                   <div className="notice notice-warning" style={{ marginTop: 10 }}>
-                    Click a hospital to send a pre-alert, or use the <Link to="/ambulance">Ambulance dashboard</Link>.
+                     Click a hospital to send a pre-alert, or use the <Link to="/app/ambulance">Ambulance dashboard</Link>.
                   </div>
                 )}
               </>
             )}
           </div>
+
+          {!isCrew && emergency && !dest && (
+            <button className="btn btn-primary" onClick={() => {
+              const best = matchHospitals(emergency, hospitals, now).recommended;
+              if (best) sendPreAlert(best.hospital);
+            }}>
+              Alert the next ready hospital
+            </button>
+          )}
 
           {dest && (
             <div className="card">
@@ -151,25 +165,27 @@ export default function LiveMap() {
             </div>
           )}
 
-          <div className="card">
-            <div className="card-header"><h2>Simulate disruptions</h2></div>
-            <div className="row">
-              <button className="btn btn-danger" disabled={!info || closures.length > 0} onClick={() => dispatch(closureOnRoute(emergency))}>
-                <AlertTriangle size={14} /> Trigger road closure
-              </button>
-              <button className="btn" disabled={!closures.length} onClick={() => dispatch({ type: 'CLEAR_ROAD_CLOSURE' })}>
-                <X size={14} /> Clear
-              </button>
+          {isCrew && (
+            <div className="card">
+              <div className="card-header"><h2>Simulate disruptions</h2></div>
+              <div className="row">
+                <button className="btn btn-danger" disabled={!info || closures.length > 0} onClick={() => dispatch(closureOnRoute(emergency))}>
+                  <AlertTriangle size={14} /> Trigger road closure
+                </button>
+                <button className="btn" disabled={!closures.length} onClick={() => dispatch({ type: 'CLEAR_ROAD_CLOSURE' })}>
+                  <X size={14} /> Clear
+                </button>
+              </div>
+              <div className="check-col">
+                <label className="check">
+                  <input type="checkbox" checked={!!state.forceFallback} onChange={(e) => dispatch({ type: 'SET_FALLBACK', value: e.target.checked })} />
+                  Simulate routing service failure
+                </label>
+              </div>
             </div>
-            <div className="check-col">
-              <label className="check">
-                <input type="checkbox" checked={!!state.forceFallback} onChange={(e) => dispatch({ type: 'SET_FALLBACK', value: e.target.checked })} />
-                Simulate routing service failure
-              </label>
-            </div>
-          </div>
+          )}
 
-          {clicked && (
+          {isCrew && clicked && (
             <HospitalDetails
               hospital={clicked} emergency={emergency} ambulance={ambulance} now={now}
               routeHere={info && clicked.id === dest.id ? info : null}

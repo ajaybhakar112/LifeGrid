@@ -1,15 +1,18 @@
 import { NavLink } from 'react-router-dom';
-import { Activity, Ambulance, Hospital, Map, Users } from 'lucide-react';
+import { useAuth } from '../../auth/auth';
+import { Activity, Ambulance, Hospital, Map, Users, Siren, LogOut } from 'lucide-react';
 
 export const NAV_ITEMS = [
-  { to: '/', label: 'Dispatch', icon: Activity },
-  { to: '/ambulance', label: 'Ambulance', icon: Ambulance },
-  { to: '/hospital', label: 'Hospital', icon: Hospital },
-  { to: '/map', label: 'Live Map', icon: Map },
-  { to: '/family', label: 'Family', icon: Users },
+  { to: '/app', label: 'Dispatch', roles: ['crew'], icon: Activity },
+  { to: '/app/ambulance', label: 'Ambulance', roles: ['crew'], icon: Ambulance },
+  { to: '/app/hospital', label: 'Hospital', roles: ['hospital'], icon: Hospital },
+  { to: '/app/book', label: 'Book ambulance', roles: ['patient'], icon: Siren },
+  { to: '/app/map', label: 'Live Map', roles: ['patient', 'crew'], icon: Map },
+  { to: '/app/family', label: 'Family', roles: ['family', 'crew'], icon: Users },
 ];
 
 export default function Sidebar() {
+  const { user, logout } = useAuth();
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -18,14 +21,12 @@ export default function Sidebar() {
       </div>
 
       <nav className="nav">
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+        {NAV_ITEMS.filter((i) => i.roles.includes(user.role)).map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
-            end={to === '/'}
-            className={({ isActive }) =>
-              `nav-link ${isActive ? 'active' : ''}`
-            }
+            end={to === '/app'}
+            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
           >
             <Icon size={18} />
             <span>{label}</span>
@@ -33,9 +34,11 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      <p className="sidebar-note">
-        Every Second Matters. Every Decision Counts.
-      </p>
+      <button className="btn" onClick={logout}>
+        <LogOut size={14} /> Sign out
+      </button>
+
+      <p className="sidebar-note">Every Second Matters. Every Decision Counts.</p>
     </aside>
   );
 }

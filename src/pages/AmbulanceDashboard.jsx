@@ -148,7 +148,7 @@ export default function AmbulanceDashboard() {
                 {selected.status === 'en_route' && (
   <>
     <StatusBadge tone="success">Navigating</StatusBadge>
-    <Link className="btn" to="/map">Open route on Live Map</Link>
+    <Link className="btn" to="/app/map">Open route on Live Map</Link>
   </>
 )}
               </div>

@@ -72,7 +72,7 @@ export default function DispatchDashboard() {
 
           <button
             className="btn btn-primary"
-            onClick={() => navigate('/ambulance')}
+            onClick={() => navigate('/app/ambulance')}
           >
             <Plus size={16} />
             New emergency

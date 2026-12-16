@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../auth/auth';
 import StatusBadge from '../components/common/StatusBadge';
 import DataSourceTag from '../components/common/DataSourceTag';
 import EmptyState from '../components/common/EmptyState';
@@ -26,12 +27,10 @@ const currentValues = (h) => ({
 export default function HospitalDashboard() {
   const { state, dispatch, now } = useApp();
   const { hospitals, emergencies } = state;
-  const [pickedId, setPickedId] = useState(null);
+  const { user } = useAuth();
   const [flash, setFlash] = useState('');
 
-  const incomingCount = (id) => emergencies.filter((e) => e.hospitalId === id && INCOMING.includes(e.status)).length;
-  const defaultId = (hospitals.find((h) => incomingCount(h.id) > 0) ?? hospitals[0]).id;
-  const hospital = hospitals.find((h) => h.id === pickedId) ?? hospitals.find((h) => h.id === defaultId);
+  const hospital = hospitals.find((h) => h.id === user.hospitalId);
 
   const incoming = emergencies.filter((e) => e.hospitalId === hospital.id && INCOMING.includes(e.status));
   const completed = emergencies.filter((e) => e.hospitalId === hospital.id && e.status === 'arrived');
@@ -100,15 +99,7 @@ export default function HospitalDashboard() {
     <div className="stack">
       <div className="card">
         <div className="page-actions">
-          <label className="field picker">Viewing as hospital
-            <select className="input" value={hospital.id} onChange={(e) => setPickedId(e.target.value)}>
-              {hospitals.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.name} {incomingCount(h.id) ? `(${incomingCount(h.id)} incoming)` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+          <h2>{hospital.name}</h2>
           <div className="row">
             <StatusBadge tone={readiness.tone}>{readiness.label}</StatusBadge>
             <DataSourceTag source={hospital.dataSource} lastUpdated={hospital.lastUpdated} now={now} />

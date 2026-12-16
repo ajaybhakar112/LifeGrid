@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useAuth } from '../auth/auth';
 import FamilyMap from '../components/map/FamilyMap';
 import EmptyState from '../components/common/EmptyState';
 import { familyView } from '../utils/privacyUtils';
@@ -12,10 +13,22 @@ export default function FamilyTracking() {
   const { emergencies, ambulances, hospitals } = state;
   const [params, setParams] = useSearchParams();
 
+  const { user } = useAuth();
+  const isFamily = user.role === 'family';
   const emergency =
     emergencies.find((e) => e.id === params.get('ref')) ??
-    emergencies.find((e) => e.status !== 'arrived') ??
-    emergencies[0];
+    (isFamily ? undefined : emergencies.find((e) => e.status !== 'arrived') ?? emergencies[0]);
+
+  // Family members need the reference code shared by the patient
+  if (!emergency && isFamily) {
+    return (
+      <form className="card stack" onSubmit={(e) => { e.preventDefault(); setParams({ ref: e.target.ref.value.trim().toUpperCase() }); }}>
+        <label className="field">Booking reference<input className="input" name="ref" placeholder="E-12345" required /></label>
+        {params.get('ref') && <div className="notice notice-warning">No booking has that reference.</div>}
+        <button className="btn btn-primary" type="submit">Track ambulance</button>
+      </form>
+    );
+  }
 
   if (!emergency) {
     return <div className="card"><EmptyState title="Nothing to track" message="Requests appear here once registered." /></div>;
@@ -37,11 +50,11 @@ export default function FamilyTracking() {
             <div className="family-headline">{view.headline}</div>
             <div className="muted">Reference {view.ref} · Ambulance {view.ambulanceId}</div>
           </div>
-          <label className="field picker">Demo only: choose a request
+          {!isFamily && <label className="field picker">Demo only: choose a request
             <select className="input" value={view.ref} onChange={(e) => setParams({ ref: e.target.value })}>
               {emergencies.map((e) => <option key={e.id} value={e.id}>{e.id} · {e.locationLabel}</option>)}
             </select>
-          </label>
+          </label>}
         </div>
         <ol className="timeline" style={{ marginTop: 14 }}>
           {view.steps.map((s, i) => (
